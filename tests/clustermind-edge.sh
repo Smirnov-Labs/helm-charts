@@ -175,6 +175,39 @@ for name, expected in (('monitored', 1), ('everything', 2)):
                      and all(labels.get(k) == v for k, v in m['spec']['selector']['matchLabels'].items())]
         assert len(selecting) == 1, (name, service['metadata']['name'], selecting)
 PYTHON
+# From edge v1.11.0, each scan starts by reading Alertmanager's firing alerts. The agent
+# lists Services in every namespace to find Alertmanager, then calls it on port 9093 over
+# pod networking, which RBAC doesn't cover. It confirms that each object a finding names
+# exists with one metadata GET, for the kinds below. Its ClusterRole must allow both, and
+# its pod must get the ServiceAccount token.
+python3 - <<'PYTHON'
+import os
+import yaml
+out = os.environ['OUT']
+needs_get = {
+    '': ('pods', 'services', 'persistentvolumeclaims', 'nodes', 'persistentvolumes', 'namespaces'),
+    'apps': ('deployments', 'statefulsets', 'daemonsets', 'replicasets'),
+    'batch': ('jobs', 'cronjobs'),
+}
+for name in ('default', 'no-super-agent'):
+    ds = [d for d in yaml.safe_load_all(open(os.path.join(out, name + '-chart.yaml'))) if d]
+    pod = next(d for d in ds if d['kind'] == 'StatefulSet')['spec']['template']['spec']
+    account = pod['serviceAccountName']
+    sa = next(d for d in ds if d['kind'] == 'ServiceAccount' and d['metadata']['name'] == account)
+    assert pod.get('automountServiceAccountToken', True) is True, (name, pod.get('automountServiceAccountToken'))
+    assert sa.get('automountServiceAccountToken', True) is True, (name, sa.get('automountServiceAccountToken'))
+    roles = {d['metadata']['name']: d for d in ds if d['kind'] == 'ClusterRole'}
+    rules = [rule for binding in ds if binding['kind'] == 'ClusterRoleBinding'
+             and {'kind': 'ServiceAccount', 'name': account, 'namespace': 'clustermind'} in binding['subjects']
+             for rule in roles[binding['roleRef']['name']]['rules']]
+    def allowed(group, resource, verb):
+        return any(group in r.get('apiGroups', []) and {resource, '*'} & set(r.get('resources', []))
+                   and {verb, '*'} & set(r.get('verbs', [])) for r in rules)
+    assert allowed('', 'services', 'list'), (name, 'list services')
+    for group, resources in needs_get.items():
+        for resource in resources:
+            assert allowed(group, resource, 'get'), (name, 'get', group, resource)
+PYTHON
 # An upgrade with --reuse-values uses the values of the old release, which hold only
 # the keys that release defined; the from_033 flags give the merged values that shape.
 values="$CHART/ci/test-values.yaml"
