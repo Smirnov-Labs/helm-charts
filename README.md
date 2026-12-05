@@ -35,7 +35,7 @@ You need:
 
    ```bash
    helm install clustermind-edge oci://ghcr.io/smirnov-labs/charts/clustermind-edge \
-     --version 0.4.3 \
+     --version 0.4.4 \
      --namespace clustermind \
      --set controlPlane.existingSecret=clustermind-agent-token \
      --set superAgent.enabled=true \
@@ -66,7 +66,7 @@ same installation command. Both agents select Linux nodes without an architectur
 restriction. Kubernetes pulls the matching variant of the multi-platform image
 for whichever node runs the pod. Redis also supports both architectures.
 
-The default edge image is release `v1.10.1`. CI built it on native AMD64 and ARM64
+The default edge image is release `v1.11.0`. CI built it on native AMD64 and ARM64
 runners and ran the runtime and bundled-tool checks on each before publishing it.
 Chart installs pin that tag, so they do not follow the mutable `latest` tag.
 
@@ -81,7 +81,7 @@ settings, for example:
 
 ```bash
 helm upgrade clustermind-edge oci://ghcr.io/smirnov-labs/charts/clustermind-edge \
-  --version 0.4.3 --namespace clustermind --reset-values \
+  --version 0.4.4 --namespace clustermind --reset-values \
   --set controlPlane.existingSecret=clustermind-agent-token \
   --set superAgent.enabled=true \
   --set superAgent.existingSecret=clustermind-super-agent-token \
