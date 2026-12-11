@@ -175,9 +175,10 @@ for name, expected in (('monitored', 1), ('everything', 2)):
                      and all(labels.get(k) == v for k, v in m['spec']['selector']['matchLabels'].items())]
         assert len(selecting) == 1, (name, service['metadata']['name'], selecting)
 PYTHON
-# From edge v1.11.0, each scan starts by reading Alertmanager's firing alerts. The agent
-# lists Services in every namespace to find Alertmanager, then calls it on port 9093 over
-# pod networking, which RBAC doesn't cover. It confirms that each object a finding names
+# From edge v1.11.0, each scan starts by reading Alertmanager's firing alerts, and from
+# v1.11.3 the agent also reads Prometheus metrics. It lists Services in every namespace to
+# find both, then calls them over pod networking, which RBAC doesn't cover: Alertmanager on
+# port 9093 and Prometheus on its web port. It confirms that each object a finding names
 # exists with one metadata GET, for the kinds below. Its ClusterRole must allow both, and
 # its pod must get the ServiceAccount token.
 python3 - <<'PYTHON'

@@ -35,7 +35,7 @@ You need:
 
    ```bash
    helm install clustermind-edge oci://ghcr.io/smirnov-labs/charts/clustermind-edge \
-     --version 0.4.5 \
+     --version 0.4.6 \
      --namespace clustermind \
      --set controlPlane.existingSecret=clustermind-agent-token \
      --set superAgent.enabled=true \
@@ -45,7 +45,7 @@ You need:
 
 Within a minute or two the cluster shows as connected in the dashboard. Scans use your workspace's Anthropic API key, which you set in the dashboard under **Settings**. The agent gets that key and its Slack access from ClusterMind. The chart takes no Anthropic or Slack credentials.
 
-The agent reads the cluster and cannot read Secrets. The super-agent runs the changes someone approves in ClusterMind, such as restarting a deployment or cordoning a node. It has broad write access, Secrets included; [rbac-readwrite.yaml](charts/clustermind-edge/templates/rbac-readwrite.yaml) lists everything it can do. For an agent that changes nothing, leave out the executor token and Redis Secrets and the last three `--set` lines. You can [turn approved changes on](#turn-on-approved-changes) later.
+The agent reads the cluster and cannot read Secrets. If the cluster runs Prometheus, the agent also finds it by its Service labels and reads metrics from its query API over plain HTTP. The super-agent runs the changes someone approves in ClusterMind, such as restarting a deployment or cordoning a node. It has broad write access, Secrets included; [rbac-readwrite.yaml](charts/clustermind-edge/templates/rbac-readwrite.yaml) lists everything it can do. For an agent that changes nothing, leave out the executor token and Redis Secrets and the last three `--set` lines. You can [turn approved changes on](#turn-on-approved-changes) later.
 
 To check on the agents:
 
@@ -66,7 +66,7 @@ same installation command. Both agents select Linux nodes without an architectur
 restriction. Kubernetes pulls the matching variant of the multi-platform image
 for whichever node runs the pod. Redis also supports both architectures.
 
-The default edge image is release `v1.11.1`. CI built it on native AMD64 and ARM64
+The default edge image is release `v1.11.3`. CI built it on native AMD64 and ARM64
 runners and ran the runtime and bundled-tool checks on each before publishing it.
 Chart installs pin that tag, so they do not follow the mutable `latest` tag.
 
@@ -81,7 +81,7 @@ settings, for example:
 
 ```bash
 helm upgrade clustermind-edge oci://ghcr.io/smirnov-labs/charts/clustermind-edge \
-  --version 0.4.5 --namespace clustermind --reset-values \
+  --version 0.4.6 --namespace clustermind --reset-values \
   --set controlPlane.existingSecret=clustermind-agent-token \
   --set superAgent.enabled=true \
   --set superAgent.existingSecret=clustermind-super-agent-token \
