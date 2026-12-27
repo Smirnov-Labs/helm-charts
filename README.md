@@ -216,7 +216,7 @@ No values change, so upgrade with the flags you installed with. Chart 0.5.0 depl
 
 - The agent's read-only ClusterRole adds get and list on CloudNativePG `clusters` and list on `poddisruptionbudgets`. The account that runs `helm upgrade` needs those permissions itself to grant them, as a cluster admin has.
 - The Redis sidecar's probes start fewer processes. Liveness runs `redis-cli ping` every 30 seconds instead of every 10, and readiness no longer runs it at all. A slow node then no longer gets a healthy Redis restarted.
-- The super-agent runs approved kubectl commands only with the verbs label, annotate, cordon, uncordon, delete, drain and patch. It reports any other approved command, such as exec, scale or rollout restart, as not run.
+- The super-agent runs approved kubectl commands only with the verbs label, annotate, cordon, uncordon, delete, drain and patch. It reports any other approved command, such as exec, scale or rollout restart, as not run. It needs a ClusterMind control plane at v1.11.8 or later, which app.clustermind.ai already runs.
 
 ### Uninstall
 

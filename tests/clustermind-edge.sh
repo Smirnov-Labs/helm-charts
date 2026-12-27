@@ -232,8 +232,12 @@ for name in ('default', 'no-super-agent', 'everything'):
     assert (liveness['periodSeconds'], liveness['timeoutSeconds'], liveness['failureThreshold']) == (30, 10, 3), (name, liveness)
     assert sidecar['startupProbe']['exec']['command'] == ['redis-cli', '-e', 'ping'], (name, sidecar['startupProbe'])
 for name in ('default', 'everything'):
-    readiness = redis_sidecar(name)['readinessProbe']
+    sidecar = redis_sidecar(name)
+    readiness = sidecar['readinessProbe']
     assert readiness == {'tcpSocket': {'port': 'redis'}, 'periodSeconds': 10, 'timeoutSeconds': 5, 'failureThreshold': 3}, (name, readiness)
+    # The kubelet dials the pod IP, so Redis must not be bound to localhost.
+    assert '--bind' not in sidecar['command'], (name, sidecar['command'])
+    assert {'name': 'redis', 'containerPort': 6379, 'protocol': 'TCP'} in sidecar['ports'], (name, sidecar['ports'])
 assert 'readinessProbe' not in redis_sidecar('no-super-agent'), redis_sidecar('no-super-agent')
 PYTHON
 # An upgrade with --reuse-values uses the values of the old release, which hold only
