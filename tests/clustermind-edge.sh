@@ -180,7 +180,8 @@ PYTHON
 # find both, then calls them over pod networking, which RBAC doesn't cover: Alertmanager on
 # port 9093 and Prometheus on its web port. It confirms that each object a finding names
 # exists with one metadata GET, for the kinds below. Its ClusterRole must allow both, and
-# its pod must get the ServiceAccount token.
+# its pod must get the ServiceAccount token. From edge v1.12.0, its checks also get and
+# list CloudNativePG Clusters and list PodDisruptionBudgets.
 python3 - <<'PYTHON'
 import os
 import yaml
@@ -208,6 +209,32 @@ for name in ('default', 'no-super-agent'):
     for group, resources in needs_get.items():
         for resource in resources:
             assert allowed(group, resource, 'get'), (name, 'get', group, resource)
+    for verb in ('get', 'list'):
+        assert allowed('postgresql.cnpg.io', 'clusters', verb), (name, verb, 'cnpg clusters')
+    assert allowed('policy', 'poddisruptionbudgets', 'list'), (name, 'list poddisruptionbudgets')
+PYTHON
+# The Redis sidecar's probes stay cheap: liveness runs redis-cli every 30s with 10s to
+# answer, and readiness starts no process in the pod. With the super-agent on, Redis
+# listens on the pod IP and readiness is a TCP check. Otherwise Redis listens on
+# localhost, which a TCP check can't reach, so the sidecar has no readiness probe.
+python3 - <<'PYTHON'
+import os
+import yaml
+out = os.environ['OUT']
+def redis_sidecar(name):
+    ds = [d for d in yaml.safe_load_all(open(os.path.join(out, name + '-chart.yaml'))) if d]
+    pod = next(d for d in ds if d['kind'] == 'StatefulSet')['spec']['template']['spec']
+    return next(c for c in pod['initContainers'] if c['name'] == 'redis')
+for name in ('default', 'no-super-agent', 'everything'):
+    sidecar = redis_sidecar(name)
+    liveness = sidecar['livenessProbe']
+    assert liveness['exec']['command'] == ['redis-cli', 'ping'], (name, liveness)
+    assert (liveness['periodSeconds'], liveness['timeoutSeconds'], liveness['failureThreshold']) == (30, 10, 3), (name, liveness)
+    assert sidecar['startupProbe']['exec']['command'] == ['redis-cli', '-e', 'ping'], (name, sidecar['startupProbe'])
+for name in ('default', 'everything'):
+    readiness = redis_sidecar(name)['readinessProbe']
+    assert readiness == {'tcpSocket': {'port': 'redis'}, 'periodSeconds': 10, 'timeoutSeconds': 5, 'failureThreshold': 3}, (name, readiness)
+assert 'readinessProbe' not in redis_sidecar('no-super-agent'), redis_sidecar('no-super-agent')
 PYTHON
 # An upgrade with --reuse-values uses the values of the old release, which hold only
 # the keys that release defined; the from_033 flags give the merged values that shape.

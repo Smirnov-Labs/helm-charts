@@ -135,24 +135,33 @@ spec:
                 - ping
             periodSeconds: 1
             failureThreshold: 120
+          # Each redis-cli exec costs tens of ms of CPU, and on a loaded node it can outlast
+          # its timeout. Liveness still runs redis-cli, since only a command catches a hung
+          # Redis (the kernel still accepts TCP connections for it), but every 30s with 10s
+          # to answer, and a restart takes three failures in a row.
           livenessProbe:
             exec:
               command:
                 - redis-cli
                 - ping
-            initialDelaySeconds: 5
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          # Whether Redis answers commands is the agent's own readiness check: its /ready
+          # pings Redis, so the pod still leaves the Service when Redis stops answering.
+          {{- if include "clustermind-edge.redisAuth" . }}
+          # Redis listens on the pod IP here, so readiness is a TCP check the kubelet runs
+          # itself, and it starts no process in the pod.
+          readinessProbe:
+            tcpSocket:
+              port: redis
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
-          readinessProbe:
-            exec:
-              command:
-                - redis-cli
-                - ping
-            initialDelaySeconds: 5
-            periodSeconds: 5
-            timeoutSeconds: 5
-            failureThreshold: 3
+          {{- else }}
+          # Redis listens only on localhost here, where the kubelet's TCP check can't reach
+          # it, so the sidecar has no readiness probe of its own.
+          {{- end }}
           volumeMounts:
             - name: redis-data
               mountPath: /data

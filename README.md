@@ -35,7 +35,7 @@ You need:
 
    ```bash
    helm install clustermind-edge oci://ghcr.io/smirnov-labs/charts/clustermind-edge \
-     --version 0.4.6 \
+     --version 0.5.0 \
      --namespace clustermind \
      --set controlPlane.existingSecret=clustermind-agent-token \
      --set superAgent.enabled=true \
@@ -45,7 +45,7 @@ You need:
 
 Within a minute or two the cluster shows as connected in the dashboard. Scans use your workspace's Anthropic API key, which you set in the dashboard under **Settings**. The agent gets that key and its Slack access from ClusterMind. The chart takes no Anthropic or Slack credentials.
 
-The agent reads the cluster and cannot read Secrets. If the cluster runs Prometheus, the agent also finds it by its Service labels and reads metrics from its query API over plain HTTP. The super-agent runs the changes someone approves in ClusterMind, such as restarting a deployment or cordoning a node. It has broad write access, Secrets included; [rbac-readwrite.yaml](charts/clustermind-edge/templates/rbac-readwrite.yaml) lists everything it can do. For an agent that changes nothing, leave out the executor token and Redis Secrets and the last three `--set` lines. You can [turn approved changes on](#turn-on-approved-changes) later.
+The agent reads the cluster and cannot read Secrets. If the cluster runs Prometheus, the agent also finds it by its Service labels and reads metrics from its query API over plain HTTP. The super-agent runs the changes someone approves in ClusterMind, such as cordoning a node or deleting a stuck pod. It runs an approved kubectl command only with the verbs label, annotate, cordon, uncordon, delete, drain and patch, and reports any other, such as exec, scale or rollout restart, as not run. It has broad write access, Secrets included; [rbac-readwrite.yaml](charts/clustermind-edge/templates/rbac-readwrite.yaml) lists everything it can do. For an agent that changes nothing, leave out the executor token and Redis Secrets and the last three `--set` lines. You can [turn approved changes on](#turn-on-approved-changes) later.
 
 To check on the agents:
 
@@ -66,7 +66,7 @@ same installation command. Both agents select Linux nodes without an architectur
 restriction. Kubernetes pulls the matching variant of the multi-platform image
 for whichever node runs the pod. Redis also supports both architectures.
 
-The default edge image is release `v1.11.3`. CI built it on native AMD64 and ARM64
+The default edge image is release `v1.12.0`. CI built it on native AMD64 and ARM64
 runners and ran the runtime and bundled-tool checks on each before publishing it.
 Chart installs pin that tag, so they do not follow the mutable `latest` tag.
 
@@ -81,7 +81,7 @@ settings, for example:
 
 ```bash
 helm upgrade clustermind-edge oci://ghcr.io/smirnov-labs/charts/clustermind-edge \
-  --version 0.4.6 --namespace clustermind --reset-values \
+  --version 0.5.0 --namespace clustermind --reset-values \
   --set controlPlane.existingSecret=clustermind-agent-token \
   --set superAgent.enabled=true \
   --set superAgent.existingSecret=clustermind-super-agent-token \
@@ -209,6 +209,14 @@ With `superAgent.enabled`, the chart needs the executor token from the dashboard
 If you set `image.tag` to an earlier release, add `--set image.tag=` to the `helm upgrade` to remove it, or set it to `v1.10.0` or later. `--reset-then-reuse-values` keeps the value you installed with, and the chart stops the upgrade on an earlier release.
 
 With the super-agent off, your existing values are enough: Redis listens on localhost, and the Service lists the http and metrics ports.
+
+**Upgrading to 0.5.0:**
+
+No values change, so upgrade with the flags you installed with. Chart 0.5.0 deploys edge v1.12.0 and changes three things:
+
+- The agent's read-only ClusterRole adds get and list on CloudNativePG `clusters` and list on `poddisruptionbudgets`. The account that runs `helm upgrade` needs those permissions itself to grant them, as a cluster admin has.
+- The Redis sidecar's probes start fewer processes. Liveness runs `redis-cli ping` every 30 seconds instead of every 10, and readiness no longer runs it at all. A slow node then no longer gets a healthy Redis restarted.
+- The super-agent runs approved kubectl commands only with the verbs label, annotate, cordon, uncordon, delete, drain and patch. It reports any other approved command, such as exec, scale or rollout restart, as not run.
 
 ### Uninstall
 
