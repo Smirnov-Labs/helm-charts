@@ -102,6 +102,17 @@ rules:
       - replicas
       - settings
     verbs: ["get", "list", "watch"]
+  # CloudNativePG (if installed), for Cluster status in failover, switchover and WAL
+  # archiving checks
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources:
+      - clusters
+    verbs: ["get", "list"]
+  # PodDisruptionBudgets, to check whether one blocks a node drain or an eviction
+  - apiGroups: ["policy"]
+    resources:
+      - poddisruptionbudgets
+    verbs: ["list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
